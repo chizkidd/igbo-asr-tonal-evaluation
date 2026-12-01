@@ -111,9 +111,11 @@ igbo-asr-tonal-evaluation/
 │   │   └── igbo_tonal.m4a
 │   └── metadata.csv                     # References (ground_truth), model outputs, metrics
 ├── docs/
+│   ├── ANALYSIS_SPEC.md                 # Detailed analysis specifications
 │   ├── METHODOLOGY.md                   # Detailed research methodology
 │   └── REFERENCES.md                    # Full list of academic citations
 ├── results/
+│   └── canonical_results.csv            # Canonical reported results across current and historical analysis layers
 │   └── visualizations/
 │       ├── fig1_drop_rate_by_category.png
 │       ├── fig2_cer_vs_drop_rate.png
