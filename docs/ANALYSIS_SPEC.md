@@ -1,0 +1,285 @@
+
+# Analysis Specification
+
+**Status:** Public reporting specification for the Igbo ASR Tonal Evaluation project.
+
+This document defines the scope of the study, the evidence supporting its findings, the metrics used to describe model output, and the limits on what may be concluded. The README, methodology, analysis notebook, visualizations and other public materials should remain consistent with these rules. A reported result must be traceable to the data, an explicitly described calculation, or a clearly identified historical analysis.
+
+## 1. Scope
+
+This project is a small, single-speaker diagnostic evaluation of tone-mark and diacritic fidelity in `facebook/omniASR-CTC-1B` when transcribing Igbo and selected control-language recordings. The dataset contains 21 audio clips recorded by one speaker. The reference transcripts were written by that same speaker and have not been independently reviewed by another fluent Igbo speaker.
+
+The study investigates differences between the reference transcripts and the model's textual output. It does not directly measure acoustic tone perception. The target of the descriptive findings is the collected set of recordings. The results are not estimates of performance across Igbo speakers, dialects, recordings or ASR systems generally.
+
+## 2. Evidence Levels
+
+Claims must be expressed at a level supported by the available evidence.
+
+| Level | Evidence | Permitted interpretation |
+|---|---|---|
+| E0 | Author intention or unverified linguistic interpretation | Descriptions of intended patterns and references as written |
+| E1 | Descriptive counts and rates | Observations about the collected clips |
+| E2 | Position-aware comparison of reference and output | Classification of marks conditional on the references and alignment method |
+| E3 | Independent review by a fluent Igbo speaker | Linguistic and orthographic claims supported by reviewed references |
+| E4 | Controlled acoustic experiment | Claims about acoustic tone sensitivity or the mechanism behind observed output |
+
+The current study's evidence ceiling is **E2.** No independent review of the reference transcripts has been completed, and no controlled acoustic experiment has been conducted.
+
+Consequently:
+
+- A missing tone mark in the output does not establish that the model failed to perceive an acoustic tone.
+- A mark in the output does not establish that the model correctly interpreted the recording.
+- An author's intended tone pattern is not automatically evidence of a linguistically valid minimal pair.
+- A transcription difference does not establish that the model relies on a particular internal representation or mechanism.
+
+## 3. Study Design and Grouping
+
+The dataset contains four task categories:
+
+1. Cross-lingual Orthographic Interference
+2. Phonemic Tone Sensitivity
+3. Language Boundary Effects
+4. Domain-Specific Lexical Coverage
+
+These categories describe the intended diagnostic tasks. They are not equivalent to language groups. In particular:
+
+- The tonal category contains four Igbo clips and two Yoruba clips.
+- The language-boundary category includes a Nigerian Pidgin clip.
+- The domain-specific category includes a French clip.
+
+Consequently, pooled task-category statistics must not be interpreted as language-specific results. When discussing the Igbo tonal pilot, identify clips 06–09 explicitly. Do not substitute the six-clip tonal task category for the four-clip Igbo subset. The dataset contains repeated forms and recordings of the same sentence. Clips from one speaker and recording session should not be treated as fully independent observations.
+
+## 4. Primary and Secondary Findings
+
+### 4.1 Primary descriptive finding: Igbo tonal pilot
+
+The primary descriptive observation concerns tone-mark reproduction in the four Igbo tonal clips (06–09). The references contain 32 tone-marked letters. The model output contains three tone marks, all in clip 09, whose reference contains no tone marks.
+
+Under the reported base-letter-aware alignment:
+
+- 0 of 32 reference tone marks are reproduced.
+- 28 are missing on a correctly aligned base letter.
+- 4 occur on reference letters whose corresponding output letters were substituted.
+- 0 occur on letters deleted by the model.
+- 3 tone marks are inserted in the output, all in clip 09.
+
+These findings describe the textual comparison between the model output and the author's references. They do not establish that the model cannot perceive tone, that the reference marks are linguistically correct, or that the model behaves similarly for other speakers.
+
+**Reproducibility qualification:** The base-letter-aware result is reported in the public project documentation, but the public evaluation implementation does not currently reproduce this calculation as part of its standard analysis commands. It should therefore be identified as a reported alignment result, not as a result independently regenerated by `src/evaluate.py`.
+
+### 4.2 Historical pooled findings
+
+Earlier analysis pooled all 21 clips by task category and counted tone marks and dot-below letters together. These figures remain useful as a historical description of the original analysis:
+
+- 51 of 97 expected marks were dropped across all clips.
+- The overall drop rate was 52.6%.
+- 25 marks were added.
+- The overall added rate was 25.8%.
+- The pooled Diacritic Error Rate (DER) was 78.4%.
+- In the six-clip tonal category, 37 of 49 expected marks were dropped, a drop rate of 75.5%.
+
+The six-clip tonal-category result combines four Igbo clips with two Yoruba clips. It also counts dot-below letters alongside tone marks. These figures must be labelled historical pooled results. They must not be presented as the primary Igbo tonal finding or as estimates of Igbo-wide performance.
+
+## 5. Metric Definitions
+
+### 5.1 What counts as a mark
+
+The original count-based analysis treats a letter as marked if its NFD grapheme cluster contains one or more of:
+
+- Grave accent (U+0300)
+- Acute accent (U+0301)
+- Macron (U+0304)
+- Dot below (U+0323)
+
+Each marked letter counts once, even if it contains both dot below and a tone mark. Two mark families must be distinguished when interpreting results:
+
+- **Tone marks:** grave, acute and macron.
+- **Dot-below marks:** orthographic marks such as those used in `ọ`, `ị` and `ụ`.
+
+Dot-below marks are not tone marks. Combining them into one count can obscure the difference between tone-mark disagreement and orthographic variation.
+
+### 5.2 Count-based metrics
+
+For each clip:
+
+- E = expected marked letters in the reference.
+- P = marked letters in the model output.
+- D = dropped marks = max(0, E - P).
+- H = added marks = max(0, P - E).
+
+D and H are calculated independently for each clip and then summed.
+
+**Net loss**
+
+$$\text{Net Loss} = \frac{E-P}{E}$$
+
+**Drop rate**
+
+$$\text{Drop Rate} = \frac{D}{E}$$
+
+**Added rate**
+
+$$\text{Added Rate} = \frac{H}{E}$$
+
+**Diacritic Error Rate**
+
+$$\text{DER} = \frac{D+H}{E}$$
+
+The denominator, $E$, is the total expected mark count. DER can exceed 100% when the number of added marks is sufficiently large. These metrics describe differences in mark counts. They do not determine whether a mark appears on the correct letter or whether it is linguistically appropriate. Net loss, drop rate and added rate are distinct metrics and should not be used interchangeably.
+
+### 5.3 Position-aware mark comparison
+
+A count-based comparison cannot distinguish between:
+
+- A mark reproduced on the correct letter.
+- A different mark on the same letter.
+- A mark missing from the expected letter.
+- A mark appearing where the reference contains none.
+
+Position-aware alignment provides additional information by aligning reference and output on their base letters and classifying mark differences. The original implementation in `src/evaluate.py` provides a legacy alignment that classifies marks as:
+
+- `correct`
+- `wrong`
+- `missing`
+- `inserted`
+
+Its alignment does not verify that the aligned base letters agree. A mark on a substituted letter can therefore be credited incorrectly. The reported corrected Igbo tonal result uses a base-letter-aware alignment and considers tone marks separately from dot-below marks. Any position-aware result must identify the alignment rule and mark family used. An alignment-based classification remains conditional on the reference text and the alignment method. A substituted or deleted letter can make a tone mark appear missing even when the underlying issue is a transcription error.
+
+### 5.4 Character Error Rate
+
+Character Error Rate is:
+
+$$
+\text{CER} =
+\frac{\text{Levenshtein distance(reference, hypothesis)}}
+{\text{reference length}}
+$$
+
+The corrected public analysis uses lowercased NFC text for its historical strict CER calculation. The project also distinguishes transcription scores calculated under different normalization profiles:
+
+- **Strict:** preserves tone and dot-below marks.
+- **Tone-stripped:** removes tone marks while retaining dot-below marks.
+- **Base-letters-only:** removes combining marks, including dot-below marks.
+
+These profiles answer different questions. Their values must not be compared without naming the normalization used. Pooled CER and mean per-clip CER are also different estimands and must be labelled separately. The legacy `character_error_rate` column in `data/metadata.csv` is based on `1 - difflib.SequenceMatcher.ratio()`. It is not Levenshtein CER and should be referred to as sequence dissimilarity when discussed.
+
+### 5.5 Word Error Rate
+
+Word Error Rate measures word-level transcription differences using edit distance over tokenized reference and hypothesis text. Any reported WER must specify its normalization profile and whether the result is pooled or averaged across clips. Tone-stripped WER should not be presented as a separate result when removing tone marks does not change the resulting word tokens.
+
+## 6. Reporting and Statistical Rules
+
+### 6.1 Grouping
+
+Report language-based findings separately from pooled task-category findings. A task category containing multiple languages must be explicitly labelled as pooled and historical when its original pooled metrics are presented. Do not use a pooled task-category rate to make a language-specific claim.
+
+### 6.2 Aggregation
+
+For count-based drop and added rates:
+
+1. Calculate dropped and added marks independently for each clip.
+2. Sum the resulting counts.
+3. Divide by the pooled expected mark count.
+
+A mean of per-clip rates is a different calculation and must be labelled as a mean. Counts, pooled rates and mean rates should not be mixed without explaining their different denominators.
+
+### 6.3 Uncertainty
+
+The clip is the resampling unit, not the individual mark. Marks within a clip are not independent observations. Resampling individual marks would artificially increase the apparent sample size. The earlier bootstrap intervals and paired category comparisons were withdrawn because the groups were small, mixed languages and recording conditions, and did not support the intended inferential interpretation. No confidence interval or population-level inference should be presented for the current language-based groups. The number of clips alone is not sufficient to establish that a group represents a population.
+
+### 6.4 Historical results
+
+Historical results may be retained for transparency and comparison with earlier versions of the project. They must be accompanied by their original definitions, including:
+
+- Whether tone and dot-below marks were combined.
+- Whether multiple languages were pooled.
+- Whether the alignment checked base-letter identity.
+- Which CER normalization was used.
+- Whether the result was pooled or averaged.
+
+A historical figure must never be silently substituted for a corrected result.
+
+## 7. Interpretation and Limitations
+
+The following limitations apply to all findings.
+
+### Single speaker
+
+All 21 recordings come from one speaker. They do not establish how the model performs across speakers or dialects.
+
+### Single annotator
+
+The references were written by the speaker and have not been independently reviewed by another fluent Igbo speaker. The correctness of individual tone marks and dot-below placements remains unverified. No inter-annotator agreement has been measured.
+
+### Orthographic uncertainty
+
+Some references omit dot-below marks that may be expected under standard Igbo orthography. An output containing a dot-below mark absent from the reference is therefore not necessarily an orthographic error. The study must distinguish disagreement with the reference from independently established orthographic correctness.
+
+### Recording conditions
+
+The recordings contain two different export chains and sample-rate conditions. These differences are confounded with task category, limiting the interpretation of pooled category comparisons.
+
+### No acoustic mechanism test
+
+The study compares reference text with ASR output text. It does not establish whether the model uses acoustic tone information, relies on linguistic priors, or follows another mechanism. A controlled acoustic experiment would be required to investigate those questions.
+
+### No generalization claim
+
+The results do not establish:
+
+- Universal failure on Igbo speech.
+- Absence of tone modeling in the model architecture.
+- Performance across Igbo dialects or speakers.
+- A unique disadvantage of Igbo relative to other languages.
+- The linguistic correctness of the author's references.
+- The mechanism responsible for the observed output.
+
+The appropriate interpretation is a small diagnostic probe that identifies differences between one speaker's references and one model's output.
+
+## 8. Verification and Reproducibility
+
+The public repository contains the data, evaluation code and analysis notebooks needed to inspect the original and corrected count-based analyses.
+
+**Canonical reported results across current and historical analysis layers**
+
+>The canonical results table (`results/canonical_results.csv`) is included in the public repository to make the reported results transparent and inspectable. Its values should be interpreted alongside the methodology, metric definitions, and implementation limitations documented here. Inclusion of the table does not, by itself, establish that every result can be independently regenerated from the public code.
+
+Relevant public files:
+
+| Resource | Purpose |
+|---|---|
+| `README.md` | Summary of findings, results and limitations |
+| `docs/METHODOLOGY.md` | Research design and metric methodology |
+| `docs/REFERENCES.md` | Academic references |
+| `src/evaluate.py` | Evaluation metrics and legacy alignment |
+| `src/visualize.py` | Result visualizations |
+| `analysis.ipynb` | Original inference notebook |
+| `analysis-2.ipynb` | Corrected offline analysis |
+| `data/metadata.csv` | Reference transcripts, model outputs and recorded metrics |
+| `CHANGELOG.md` | History of corrections and changes |
+
+The corrected offline analysis can be run without GPU inference:
+
+```bash
+python3 -m pip install -r requirements-analysis.txt
+python3 src/evaluate.py data/metadata.csv
+jupyter notebook analysis-2.ipynb
+````
+
+Re-running the original model inference requires the inference dependencies and suitable hardware. The raw inference outputs, complete inference logs and model revision were not retained. Consequently, exact bit-for-bit reproduction of the original inference run is not currently possible. The reported base-letter-aware result should be treated separately from the calculations currently reproduced by the public evaluation commands.
+
+## **9. Future Evidence Requirements**
+
+The following work would strengthen the study:
+
+1. Independent review of the reference transcripts by a fluent Igbo speaker.
+2. A larger recording set with multiple speakers and documented dialect coverage.
+3. A controlled recording protocol with consistent audio preprocessing.
+4. Comparative evaluation of additional ASR systems on the same recordings.
+5. A preregistered acoustic experiment using controlled tone conditions and appropriate references.
+6. Reproducible storage of model revisions, inference configurations and raw model outputs.
+
+Until those requirements are met, the project should retain its descriptive scope and avoid stronger linguistic or mechanistic claims.
+
+**Core reporting principle:** Findings must describe what the available recordings, references, model outputs and implemented calculations actually establish. Scientific integrity takes precedence over stronger-sounding conclusions.
+
